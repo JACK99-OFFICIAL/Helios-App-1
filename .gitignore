@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+data/helios.db
+data/helios.db-shm
+data/helios.db-wal
+data/uploads/*
+!data/uploads/.gitkeep
+android/.gradle/
+android/app/build/
+ios/Pods/
+ios/App/DerivedData/

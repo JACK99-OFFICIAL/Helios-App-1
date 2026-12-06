@@ -1,0 +1,61 @@
+{
+  "members": [
+    {
+      "id": "m1",
+      "name": "Aravind K",
+      "role": "Lead Videographer",
+      "color": "amber",
+      "contact": "3rd Year CSE"
+    },
+    {
+      "id": "m2",
+      "name": "Divya S",
+      "role": "Photographer",
+      "color": "rose",
+      "contact": "3rd Year ECE"
+    },
+    {
+      "id": "m3",
+      "name": "Karthik R",
+      "role": "Video Editor",
+      "color": "indigo",
+      "contact": "2nd Year IT"
+    },
+    {
+      "id": "m4",
+      "name": "Meera N",
+      "role": "Poster Designer",
+      "color": "emerald",
+      "contact": "2nd Year Design"
+    },
+    {
+      "id": "m5",
+      "name": "Sanjay V",
+      "role": "Documentation Lead",
+      "color": "sky",
+      "contact": "4th Year Mech"
+    }
+  ],
+  "events": [
+    {
+      "id": "e_b97629a1",
+      "name": "HSUbu",
+      "date": "2026-12-01",
+      "services": [
+        "Videography",
+        "Photography",
+        "Editing"
+      ],
+      "attendees": [
+        "m1",
+        "m2",
+        "m3"
+      ],
+      "status": "Upcoming",
+      "deliveryLink": "",
+      "notes": "",
+      "proofs": [],
+      "createdAt": "2026-12-01T14:30:52.383Z"
+    }
+  ]
+}

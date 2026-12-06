@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'; }
+    match /users/{uid} { allow read: if signedIn(); allow create, update: if signedIn() && uid == request.auth.uid; allow delete: if admin(); }
+    match /events/{eventId} { allow read: if signedIn(); allow create, update: if signedIn(); allow delete: if admin(); }
+    match /crew/{crewId} { allow read: if signedIn(); allow create, update: if signedIn(); allow delete: if admin(); }
+  }
+}

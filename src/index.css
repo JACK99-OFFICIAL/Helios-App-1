@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+}
+
+.helios-loading-screen {
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(17, 25, 22, 0.62) 0%, rgba(3, 5, 4, 0) 52%),
+    #030504;
+}
+
+.helios-loading-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #666a68;
+  animation: helios-loading-pulse 1.15s ease-in-out infinite;
+}
+
+.helios-loading-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.helios-loading-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.helios-loading-dot-active {
+  background: #b7f542;
+  box-shadow: 0 0 12px rgba(183, 245, 66, 0.55);
+}
+
+@keyframes helios-loading-pulse {
+  0%,
+  70%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@media (max-height: 680px) {
+  .helios-loading-mark {
+    width: 6rem;
+    height: 6rem;
+  }
+
+  .helios-loading-mark + div {
+    font-size: 3rem;
+  }
+
+  .helios-loading-content > div:nth-of-type(3) {
+    margin-top: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .helios-loading-content > div:nth-of-type(4) {
+    margin-top: 1.25rem;
+  }
+}
+
+/* Subtle Airtable-like scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f8fafc;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Helios Database",
+  "short_name": "Helios DB",
+  "description": "Event, crew attendance, and photo proof tracker for HELIOS club",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#f59e0b",
+  "icons": [
+    {
+      "src": "/helios-app-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
