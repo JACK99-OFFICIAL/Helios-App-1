@@ -2,11 +2,46 @@ import { useState } from 'react';
 import { Check, ImagePlus, Upload, X } from 'lucide-react';
 import { MEMBER_COLORS, SERVICES, STATUSES, getInitials } from '../constants';
 
+function MemberPicker({ label, members, selectedIds, onToggle }) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        {label}
+      </label>
+      <div className="flex flex-wrap gap-1.5">
+        {members.map((m) => {
+          const active = selectedIds.includes(m.id);
+          const colorClass = MEMBER_COLORS[m.color] || MEMBER_COLORS.amber;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => onToggle(m.id)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                active
+                  ? `${colorClass} ring-2 ring-amber-400/40`
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/80 text-[9px] font-bold">
+                {getInitials(m.name)}
+              </span>
+              {m.name}
+              {active && <Check className="h-3 w-3" />}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function NewEventModal({ initialStatus = 'Upcoming', members, onClose, onCreate }) {
   const [name, setName] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [services, setServices] = useState(['Videography', 'Photography']);
   const [attendees, setAttendees] = useState([]);
+  const [leads, setLeads] = useState([]);
   const [status, setStatus] = useState(initialStatus);
   const [deliveryLink, setDeliveryLink] = useState('');
   const [notes, setNotes] = useState('');
@@ -19,8 +54,8 @@ export function NewEventModal({ initialStatus = 'Upcoming', members, onClose, on
     );
   };
 
-  const toggleAttendee = (id) => {
-    setAttendees((prev) =>
+  const toggleMember = (setter, id) => {
+    setter((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
@@ -36,6 +71,7 @@ export function NewEventModal({ initialStatus = 'Upcoming', members, onClose, on
           date,
           services,
           attendees,
+          leads,
           status,
           deliveryLink: deliveryLink.trim(),
           notes: notes.trim(),
@@ -140,35 +176,19 @@ export function NewEventModal({ initialStatus = 'Upcoming', members, onClose, on
             </div>
           </div>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Who All Attended
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {members.map((m) => {
-                const active = attendees.includes(m.id);
-                const colorClass = MEMBER_COLORS[m.color] || MEMBER_COLORS.amber;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => toggleAttendee(m.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-                      active
-                        ? `${colorClass} ring-2 ring-amber-400/40`
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/80 text-[9px] font-bold">
-                      {getInitials(m.name)}
-                    </span>
-                    {m.name}
-                    {active && <Check className="h-3 w-3" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <MemberPicker
+            label="Who All Attended"
+            members={members}
+            selectedIds={attendees}
+            onToggle={(id) => toggleMember(setAttendees, id)}
+          />
+
+          <MemberPicker
+            label="Who Lead"
+            members={members}
+            selectedIds={leads}
+            onToggle={(id) => toggleMember(setLeads, id)}
+          />
 
           <div>
             <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">

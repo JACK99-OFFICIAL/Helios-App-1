@@ -20,16 +20,32 @@ function attachmentSummary(event) {
   return 'No attachments';
 }
 
+function resolveMemberNames(ids = [], members = []) {
+  return ids
+    .map((id) => members.find((member) => member.id === id)?.name)
+    .filter(Boolean);
+}
+
+function VerticalFieldBox({ label, children }) {
+  return (
+    <div className="px-4 py-3">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.11em] text-slate-400">
+        {label}
+      </div>
+      <div className="mt-1 text-xs text-slate-700">{children}</div>
+    </div>
+  );
+}
+
 export function EventPreviewTable({ events, members, onBack, onSelectEvent }) {
   const [search, setSearch] = useState('');
   const filteredEvents = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return events;
     return events.filter((event) => {
-      const crew = (event.attendees || [])
-        .map((id) => members.find((member) => member.id === id)?.name || '')
-        .join(' ');
-      return [event.name, event.status, event.notes, crew, ...(event.services || [])]
+      const crew = resolveMemberNames(event.attendees, members).join(' ');
+      const leads = resolveMemberNames(event.leads, members).join(' ');
+      return [event.name, event.status, event.notes, crew, leads, ...(event.services || [])]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
@@ -85,87 +101,108 @@ export function EventPreviewTable({ events, members, onBack, onSelectEvent }) {
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-800">Event collection</h2>
-            <p className="mt-0.5 text-[11px] text-slate-500">Select a row to open its event record.</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">Select a record to open its event details.</p>
           </div>
           <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
             {filteredEvents.length} {filteredEvents.length === 1 ? 'record' : 'records'}
           </span>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="overflow-x-auto overscroll-x-contain">
-            <table className="w-full min-w-[1040px] border-collapse text-left text-xs">
-              <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-[0.11em] text-slate-500">
-                <tr>
-                  <th scope="col" className="sticky left-0 z-10 w-[210px] border-b border-r border-slate-200 bg-slate-50 px-3 py-3">Event Name</th>
-                  <th scope="col" className="w-[132px] border-b border-r border-slate-200 px-3 py-3">Event Date</th>
-                  <th scope="col" className="w-[180px] border-b border-r border-slate-200 px-3 py-3">Assigned Crew</th>
-                  <th scope="col" className="w-[145px] border-b border-r border-slate-200 px-3 py-3">Delivery Status</th>
-                  <th scope="col" className="w-[210px] border-b border-r border-slate-200 px-3 py-3">Services</th>
-                  <th scope="col" className="w-[110px] border-b border-r border-slate-200 px-3 py-3">Photo Proofs</th>
-                  <th scope="col" className="w-[240px] border-b border-slate-200 px-3 py-3">Attachment Summary</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredEvents.map((event) => {
-                  const status = STATUS_MAP[event.status] || STATUSES[0];
-                  const crewNames = (event.attendees || [])
-                    .map((id) => members.find((member) => member.id === id)?.name)
-                    .filter(Boolean);
-                  const services = event.services || [];
-                  return (
-                    <tr
-                      key={event.id}
-                      tabIndex={0}
-                      aria-label={`Open event record ${event.name}`}
-                      onClick={() => onSelectEvent(event.id)}
-                      onKeyDown={(keyEvent) => {
-                        if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
-                          keyEvent.preventDefault();
-                          onSelectEvent(event.id);
-                        }
-                      }}
-                      className="cursor-pointer bg-white outline-none transition hover:bg-amber-50/50 focus-visible:bg-amber-50/70"
-                    >
-                      <th scope="row" className="sticky left-0 z-[1] border-r border-slate-100 bg-inherit px-3 py-3.5 text-left font-semibold text-slate-800">
-                        <span className="block max-w-[190px] truncate" title={event.name}>{event.name || 'Untitled event'}</span>
-                      </th>
-                      <td className="border-r border-slate-100 px-3 py-3.5 text-slate-600">
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><CalendarDays className="h-3.5 w-3.5 text-slate-400" />{formatDate(event.date)}</span>
-                      </td>
-                      <td className="border-r border-slate-100 px-3 py-3.5">
-                        {crewNames.length ? <span className="block max-w-[160px] truncate text-slate-700" title={crewNames.join(', ')}>{crewNames.join(', ')}</span> : <span className="text-slate-400">Unassigned</span>}
-                      </td>
-                      <td className="border-r border-slate-100 px-3 py-3.5">
-                        <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold ${status.pill}`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />{event.status || 'Upcoming'}
-                        </span>
-                      </td>
-                      <td className="border-r border-slate-100 px-3 py-3.5">
-                        <div className="flex max-w-[195px] flex-wrap gap-1">
-                          {services.length ? services.map((service) => {
-                            const style = SERVICE_MAP[service];
-                            return <span key={service} className={`rounded-md border px-1.5 py-0.5 text-[10px] ${style?.pill || 'border-slate-200 bg-slate-50 text-slate-600'}`}>{service}</span>;
-                          }) : <span className="text-slate-400">No services</span>}
-                        </div>
-                      </td>
-                      <td className="border-r border-slate-100 px-3 py-3.5 text-slate-700">{event.proofs?.length || 0} files</td>
-                      <td className="px-3 py-3.5">
-                        <span className="block max-w-[220px] truncate text-slate-600" title={attachmentSummary(event)}>{attachmentSummary(event)}</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {filteredEvents.length === 0 && (
-                  <tr><td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-400">{search ? 'No records match your search.' : 'No events yet.'}</td></tr>
-                )}
-              </tbody>
-            </table>
+        {filteredEvents.length > 0 ? (
+          <div className="space-y-4">
+            {filteredEvents.map((event) => {
+              const status = STATUS_MAP[event.status] || STATUSES[0];
+              const crewNames = resolveMemberNames(event.attendees, members);
+              const leadNames = resolveMemberNames(event.leads, members);
+              const services = event.services || [];
+
+              return (
+                <div
+                  key={event.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Open event record ${event.name}`}
+                  onClick={() => onSelectEvent(event.id)}
+                  onKeyDown={(keyEvent) => {
+                    if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+                      keyEvent.preventDefault();
+                      onSelectEvent(event.id);
+                    }
+                  }}
+                  className="cursor-pointer divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm outline-none transition hover:border-amber-300 hover:bg-amber-50/20 focus-visible:ring-2 focus-visible:ring-amber-400"
+                >
+                  <VerticalFieldBox label="Event Name">
+                    <span className="text-sm font-semibold text-slate-900">
+                      {event.name || 'Untitled event'}
+                    </span>
+                  </VerticalFieldBox>
+
+                  <VerticalFieldBox label="Event Date">
+                    <span className="inline-flex items-center gap-1.5 text-slate-700">
+                      <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
+                      {formatDate(event.date)}
+                    </span>
+                  </VerticalFieldBox>
+
+                  <VerticalFieldBox label="Assigned Crew">
+                    {crewNames.length ? (
+                      <span className="text-slate-700">{crewNames.join(', ')}</span>
+                    ) : (
+                      <span className="text-slate-400">Unassigned</span>
+                    )}
+                  </VerticalFieldBox>
+
+                  <VerticalFieldBox label="Assigned Lead">
+                    {leadNames.length ? (
+                      <span className="font-medium text-slate-800">{leadNames.join(', ')}</span>
+                    ) : (
+                      <span className="text-slate-400">Unassigned</span>
+                    )}
+                  </VerticalFieldBox>
+
+                  <VerticalFieldBox label="Delivery Status">
+                    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold ${status.pill}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
+                      {event.status || 'Upcoming'}
+                    </span>
+                  </VerticalFieldBox>
+
+                  <VerticalFieldBox label="Services">
+                    <div className="flex flex-wrap gap-1.5">
+                      {services.length ? (
+                        services.map((service) => {
+                          const style = SERVICE_MAP[service];
+                          return (
+                            <span
+                              key={service}
+                              className={`rounded-md border px-2 py-0.5 text-[11px] ${style?.pill || 'border-slate-200 bg-slate-50 text-slate-600'}`}
+                            >
+                              {service}
+                            </span>
+                          );
+                        })
+                      ) : (
+                        <span className="text-slate-400">No services</span>
+                      )}
+                    </div>
+                  </VerticalFieldBox>
+
+                  <VerticalFieldBox label="Photo Proofs">
+                    <span>{event.proofs?.length || 0} files</span>
+                  </VerticalFieldBox>
+
+                  <VerticalFieldBox label="Attachment Summary">
+                    <span className="text-slate-600">{attachmentSummary(event)}</span>
+                  </VerticalFieldBox>
+                </div>
+              );
+            })}
           </div>
-          <div className="border-t border-slate-100 bg-slate-50 px-3 py-2 text-[10px] text-slate-400 sm:hidden">
-            Swipe sideways to see all columns
+        ) : (
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-12 text-center text-sm text-slate-400 shadow-sm">
+            {search ? 'No records match your search.' : 'No events yet.'}
           </div>
-        </div>
+        )}
       </section>
     </main>
   );

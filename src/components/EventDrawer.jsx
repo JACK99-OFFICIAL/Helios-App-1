@@ -22,6 +22,97 @@ import {
   getInitials,
 } from '../constants';
 
+function MemberTagSection({ title, selectedIds, members, onToggle, onQuickAdd }) {
+  const [showQuickMember, setShowQuickMember] = useState(false);
+  const [newMemberName, setNewMemberName] = useState('');
+  const [newMemberRole, setNewMemberRole] = useState(ROLES[0]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!newMemberName.trim()) return;
+    await onQuickAdd({ name: newMemberName.trim(), role: newMemberRole });
+    setNewMemberName('');
+    setShowQuickMember(false);
+  };
+
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <Users className="h-3.5 w-3.5" />
+          {title} ({selectedIds.length})
+        </label>
+        <button
+          type="button"
+          onClick={() => setShowQuickMember((v) => !v)}
+          className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-800"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Add Club Member
+        </button>
+      </div>
+
+      {showQuickMember && (
+        <form
+          onSubmit={handleSubmit}
+          className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-2.5"
+        >
+          <input
+            type="text"
+            value={newMemberName}
+            onChange={(e) => setNewMemberName(e.target.value)}
+            placeholder="Member name..."
+            className="min-w-[140px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-amber-400"
+          />
+          <select
+            value={newMemberRole}
+            onChange={(e) => setNewMemberRole(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none"
+          >
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+          >
+            Add & Tag
+          </button>
+        </form>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {members.map((m) => {
+          const selected = selectedIds.includes(m.id);
+          const colorClass = MEMBER_COLORS[m.color] || MEMBER_COLORS.amber;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => onToggle(m.id)}
+              className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                selected
+                  ? `${colorClass} ring-2 ring-amber-400/40`
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/80 text-[10px] font-bold">
+                {getInitials(m.name)}
+              </span>
+              <span>{m.name}</span>
+              <span className="text-[10px] opacity-70">• {m.role}</span>
+              {selected && <Check className="h-3.5 w-3.5" />}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function EventDrawer({
   event,
   members,
@@ -36,12 +127,11 @@ export function EventDrawer({
   const fileInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  const [showQuickMember, setShowQuickMember] = useState(false);
-  const [newMemberName, setNewMemberName] = useState('');
-  const [newMemberRole, setNewMemberRole] = useState(ROLES[1]);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!event) return null;
+
+  const leads = event.leads || [];
 
   const toggleService = (serviceName) => {
     const exists = event.services.includes(serviceName);
@@ -51,12 +141,12 @@ export function EventDrawer({
     onUpdateEvent(event.id, { services: next });
   };
 
-  const toggleAttendee = (memberId) => {
-    const exists = event.attendees.includes(memberId);
+  const toggleMemberField = (field, currentIds, memberId) => {
+    const exists = currentIds.includes(memberId);
     const next = exists
-      ? event.attendees.filter((id) => id !== memberId)
-      : [...event.attendees, memberId];
-    onUpdateEvent(event.id, { attendees: next });
+      ? currentIds.filter((id) => id !== memberId)
+      : [...currentIds, memberId];
+    onUpdateEvent(event.id, { [field]: next });
   };
 
   const handleFiles = async (fileList) => {
@@ -70,21 +160,17 @@ export function EventDrawer({
     }
   };
 
-  const handleQuickAddMember = async (e) => {
-    e.preventDefault();
-    if (!newMemberName.trim()) return;
+  const handleQuickAddMemberFor = async (field, currentIds, { name, role }) => {
     const color = MEMBER_COLOR_KEYS[members.length % MEMBER_COLOR_KEYS.length];
     const created = await onCreateMember({
-      name: newMemberName.trim(),
-      role: newMemberRole,
+      name,
+      role,
       color,
       contact: '',
     });
     if (created?.id) {
-      onUpdateEvent(event.id, { attendees: [...event.attendees, created.id] });
+      onUpdateEvent(event.id, { [field]: [...currentIds, created.id] });
     }
-    setNewMemberName('');
-    setShowQuickMember(false);
   };
 
   return (
@@ -222,80 +308,22 @@ export function EventDrawer({
           </div>
 
           {/* Who Attended */}
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <Users className="h-3.5 w-3.5" />
-                Who Attended ({event.attendees.length})
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowQuickMember((v) => !v)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-800"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add Club Member
-              </button>
-            </div>
+          <MemberTagSection
+            title="Who Attended"
+            selectedIds={event.attendees}
+            members={members}
+            onToggle={(memberId) => toggleMemberField('attendees', event.attendees, memberId)}
+            onQuickAdd={(data) => handleQuickAddMemberFor('attendees', event.attendees, data)}
+          />
 
-            {showQuickMember && (
-              <form
-                onSubmit={handleQuickAddMember}
-                className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-2.5"
-              >
-                <input
-                  type="text"
-                  value={newMemberName}
-                  onChange={(e) => setNewMemberName(e.target.value)}
-                  placeholder="Member name..."
-                  className="min-w-[140px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-amber-400"
-                />
-                <select
-                  value={newMemberRole}
-                  onChange={(e) => setNewMemberRole(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none"
-                >
-                  {ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400"
-                >
-                  Add & Tag
-                </button>
-              </form>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              {members.map((m) => {
-                const attended = event.attendees.includes(m.id);
-                const colorClass = MEMBER_COLORS[m.color] || MEMBER_COLORS.amber;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => toggleAttendee(m.id)}
-                    className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-                      attended
-                        ? `${colorClass} ring-2 ring-amber-400/40`
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/80 text-[10px] font-bold">
-                      {getInitials(m.name)}
-                    </span>
-                    <span>{m.name}</span>
-                    <span className="text-[10px] opacity-70">• {m.role}</span>
-                    {attended && <Check className="h-3.5 w-3.5" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {/* Who Lead */}
+          <MemberTagSection
+            title="Who Lead"
+            selectedIds={leads}
+            members={members}
+            onToggle={(memberId) => toggleMemberField('leads', leads, memberId)}
+            onQuickAdd={(data) => handleQuickAddMemberFor('leads', leads, data)}
+          />
 
           {/* Photo Proof Upload */}
           <div>

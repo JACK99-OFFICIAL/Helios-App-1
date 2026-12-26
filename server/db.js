@@ -53,6 +53,7 @@ db.exec(`
     date TEXT NOT NULL DEFAULT '',
     services_json TEXT NOT NULL DEFAULT '[]',
     attendees_json TEXT NOT NULL DEFAULT '[]',
+    leads_json TEXT NOT NULL DEFAULT '[]',
     status TEXT NOT NULL DEFAULT 'Upcoming',
     delivery_link TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
@@ -73,33 +74,38 @@ db.exec(`
   );
 `);
 
+const eventColumns = db.prepare('PRAGMA table_info(events)').all();
+if (!eventColumns.some((col) => col.name === 'leads_json')) {
+  db.exec("ALTER TABLE events ADD COLUMN leads_json TEXT NOT NULL DEFAULT '[]';");
+}
+
 const DEFAULT_SEED = {
   members: [
-    { id: 'm1', name: 'Aravind K', role: 'Lead Videographer', color: 'amber', contact: '3rd Year CSE' },
+    { id: 'm1', name: 'Aravind K', role: 'Videography Head', color: 'amber', contact: '3rd Year CSE' },
     { id: 'm2', name: 'Divya S', role: 'Photographer', color: 'rose', contact: '3rd Year ECE' },
-    { id: 'm3', name: 'Karthik R', role: 'Video Editor', color: 'indigo', contact: '2nd Year IT' },
+    { id: 'm3', name: 'Karthik R', role: 'Editor', color: 'indigo', contact: '2nd Year IT' },
     { id: 'm4', name: 'Meera N', role: 'Poster Designer', color: 'emerald', contact: '2nd Year Design' },
-    { id: 'm5', name: 'Sanjay V', role: 'Documentation Lead', color: 'sky', contact: '4th Year Mech' },
+    { id: 'm5', name: 'Sanjay V', role: 'Report Head', color: 'sky', contact: '4th Year Mech' },
   ],
   events: [
     {
       id: 'e1', name: 'Freshers Day Welcome 2026', date: '2026-09-14',
       services: ['Videography', 'Photography', 'Editing', 'Poster Design'],
-      attendees: ['m1', 'm2', 'm3', 'm4'], status: 'Delivered',
+      attendees: ['m1', 'm2', 'm3', 'm4'], leads: ['m1'], status: 'Delivered',
       deliveryLink: 'https://drive.google.com/',
       notes: 'Full stage coverage, aftermovie reel (90s), and 180 edited photos delivered to Student Council.',
       proofs: [], createdAt: '2026-09-14T10:00:00.000Z',
     },
     {
       id: 'e2', name: 'AI & Robotics Symposium', date: '2026-10-22',
-      services: ['Photography', 'Documentation', 'Poster Design'], attendees: ['m2', 'm4', 'm5'],
+      services: ['Photography', 'Documentation', 'Poster Design'], attendees: ['m2', 'm4', 'm5'], leads: ['m5'],
       status: 'Delivered', deliveryLink: 'https://drive.google.com/',
       notes: 'Speaker portraits, event report PDF, and main auditorium standee poster.',
       proofs: [], createdAt: '2026-10-22T09:00:00.000Z',
     },
     {
       id: 'e3', name: 'Helios Winter Short Film Shoot', date: '2026-11-28',
-      services: ['Videography', 'Editing', 'Documentation'], attendees: ['m1', 'm3', 'm5'],
+      services: ['Videography', 'Editing', 'Documentation'], attendees: ['m1', 'm3', 'm5'], leads: ['m1'],
       status: 'Editing', deliveryLink: '',
       notes: 'Raw 4K footage backed up. Color grading and behind-the-scenes shots in progress.',
       proofs: [], createdAt: '2026-11-28T14:30:00.000Z',
@@ -130,8 +136,8 @@ function seedIfEmpty() {
 
   const insertEvent = db.prepare(`
     INSERT OR IGNORE INTO events
-      (id, name, date, services_json, attendees_json, status, delivery_link, notes, created_by, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, name, date, services_json, attendees_json, leads_json, status, delivery_link, notes, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const insertProof = db.prepare(`
     INSERT OR IGNORE INTO event_proofs
@@ -142,7 +148,7 @@ function seedIfEmpty() {
   for (const ev of source.events || []) {
     insertEvent.run(
       ev.id, ev.name, ev.date || '', JSON.stringify(ev.services || []),
-      JSON.stringify(ev.attendees || []), ev.status || 'Upcoming', ev.deliveryLink || '',
+      JSON.stringify(ev.attendees || []), JSON.stringify(ev.leads || []), ev.status || 'Upcoming', ev.deliveryLink || '',
       ev.notes || '', '', ev.createdAt || new Date().toISOString()
     );
     for (const p of ev.proofs || []) {
@@ -174,18 +180,24 @@ export function listMembers() {
   return db.prepare('SELECT id, name, role, color, contact FROM members ORDER BY rowid ASC').all();
 }
 
+function mapEventRow(row, proofs) {
+  return {
+    id: row.id, name: row.name, date: row.date,
+    services: JSON.parse(row.services_json || '[]'),
+    attendees: JSON.parse(row.attendees_json || '[]'),
+    leads: JSON.parse(row.leads_json || '[]'),
+    status: row.status, deliveryLink: row.delivery_link, notes: row.notes,
+    createdBy: row.created_by, createdAt: row.created_at, proofs,
+  };
+}
+
 export function getEventById(id) {
   const row = db.prepare('SELECT * FROM events WHERE id = ?').get(id);
   if (!row) return null;
   const proofs = db.prepare(
     'SELECT id, filename, original_name AS originalName, mime_type AS mimeType, size, url, uploaded_at AS uploadedAt FROM event_proofs WHERE event_id = ? ORDER BY rowid ASC'
   ).all(id);
-  return {
-    id: row.id, name: row.name, date: row.date,
-    services: JSON.parse(row.services_json || '[]'), attendees: JSON.parse(row.attendees_json || '[]'),
-    status: row.status, deliveryLink: row.delivery_link, notes: row.notes,
-    createdBy: row.created_by, createdAt: row.created_at, proofs,
-  };
+  return mapEventRow(row, proofs);
 }
 
 export function listEvents() {
@@ -202,10 +214,5 @@ export function listEvents() {
     });
     proofMap.set(p.eventId, arr);
   }
-  return rows.map((row) => ({
-    id: row.id, name: row.name, date: row.date,
-    services: JSON.parse(row.services_json || '[]'), attendees: JSON.parse(row.attendees_json || '[]'),
-    status: row.status, deliveryLink: row.delivery_link, notes: row.notes,
-    createdBy: row.created_by, createdAt: row.created_at, proofs: proofMap.get(row.id) || [],
-  }));
+  return rows.map((row) => mapEventRow(row, proofMap.get(row.id) || []));
 }

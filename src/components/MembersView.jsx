@@ -4,7 +4,7 @@ import { MEMBER_COLORS, MEMBER_COLOR_KEYS, ROLES, getInitials } from '../constan
 
 export function MembersView({ members, events, onCreateMember, onDeleteMember, onFilterByMember }) {
   const [name, setName] = useState('');
-  const [role, setRole] = useState(ROLES[1]);
+  const [role, setRole] = useState(ROLES[0]);
   const [contact, setContact] = useState('');
   const [color, setColor] = useState('amber');
 
@@ -74,7 +74,9 @@ export function MembersView({ members, events, onCreateMember, onDeleteMember, o
       {/* Member Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {members.map((member) => {
-          const attendedEvents = events.filter((ev) => (ev.attendees || []).includes(member.id));
+          const attendedEvents = events.filter(
+            (ev) => (ev.attendees || []).includes(member.id) || (ev.leads || []).includes(member.id)
+          );
           const deliveredCount = attendedEvents.filter((ev) => ev.status === 'Delivered').length;
           const badgeStyle = MEMBER_COLORS[member.color] || MEMBER_COLORS.amber;
 

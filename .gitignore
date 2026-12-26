@@ -10,3 +10,5 @@ android/.gradle/
 android/app/build/
 ios/Pods/
 ios/App/DerivedData/
+
+.tools/

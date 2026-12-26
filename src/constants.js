@@ -71,12 +71,25 @@ export const MEMBER_COLORS = {
 export const MEMBER_COLOR_KEYS = Object.keys(MEMBER_COLORS);
 
 export const ROLES = [
-  'Lead Videographer',
-  'Videographer',
-  'Photographer',
-  'Video Editor',
+  'Faculty Coordinator',
+  'President',
+  'Vice President',
+  'Secretary',
+  'Join Secretary',
+  'HR ( Human Resources )',
+  'PRO (Public Relations Officer)',
+  'Event Management',
+  'Event Coordinators',
+  'Innovation & Stretegy',
+  'OD Coordinator',
+  'Report Head',
+  'Editor Lead',
+  'Editor',
   'Poster Designer',
-  'Documentation Lead',
+  'Photography Head',
+  'Photographer',
+  'Videography Head',
+  'Videographer',
   'Club Member',
 ];
 

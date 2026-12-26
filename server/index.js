@@ -19,6 +19,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
+const APK_PATH = path.join(ROOT_DIR, 'Helios-Database-debug.apk');
 const ENV_PATH = path.join(ROOT_DIR, '.env');
 
 // Load .env if present (without external dotenv package)
@@ -167,6 +168,14 @@ const app = express();
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '5mb' }));
 app.use('/uploads', express.static(UPLOADS_DIR));
+
+app.get(['/download/apk', '/api/download/apk'], (_req, res) => {
+  if (!fs.existsSync(APK_PATH)) {
+    return res.status(404).json({ error: 'APK file not found. Build the APK first.' });
+  }
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+  res.download(APK_PATH, 'Helios-Database-debug.apk');
+});
 
 // Auth endpoints
 app.get('/api/auth/config', (_req, res) => {
@@ -375,14 +384,15 @@ app.post('/api/events', requireAuth, (req, res) => {
 
   db.prepare(`
     INSERT INTO events
-      (id, name, date, services_json, attendees_json, status, delivery_link, notes, created_by, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, name, date, services_json, attendees_json, leads_json, status, delivery_link, notes, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     String(body.name || 'Untitled Event').trim(),
     body.date || now.slice(0, 10),
     JSON.stringify(Array.isArray(body.services) ? body.services : []),
     JSON.stringify(Array.isArray(body.attendees) ? body.attendees : []),
+    JSON.stringify(Array.isArray(body.leads) ? body.leads : []),
     body.status || 'Upcoming',
     String(body.deliveryLink || '').trim(),
     String(body.notes || '').trim(),
@@ -402,19 +412,21 @@ app.patch('/api/events/:id', requireAuth, (req, res) => {
   const nextDate = 'date' in body ? String(body.date || '') : current.date;
   const nextServices = 'services' in body && Array.isArray(body.services) ? body.services : current.services;
   const nextAttendees = 'attendees' in body && Array.isArray(body.attendees) ? body.attendees : current.attendees;
+  const nextLeads = 'leads' in body && Array.isArray(body.leads) ? body.leads : current.leads;
   const nextStatus = 'status' in body ? String(body.status || current.status) : current.status;
   const nextLink = 'deliveryLink' in body ? String(body.deliveryLink || '').trim() : current.deliveryLink;
   const nextNotes = 'notes' in body ? String(body.notes || '').trim() : current.notes;
 
   db.prepare(`
     UPDATE events
-    SET name = ?, date = ?, services_json = ?, attendees_json = ?, status = ?, delivery_link = ?, notes = ?
+    SET name = ?, date = ?, services_json = ?, attendees_json = ?, leads_json = ?, status = ?, delivery_link = ?, notes = ?
     WHERE id = ?
   `).run(
     nextName,
     nextDate,
     JSON.stringify(nextServices),
     JSON.stringify(nextAttendees),
+    JSON.stringify(nextLeads),
     nextStatus,
     nextLink,
     nextNotes,
@@ -532,11 +544,14 @@ app.patch('/api/members/:id', requireAuth, (req, res) => {
 app.delete('/api/members/:id', requireAuth, (req, res) => {
   db.prepare('DELETE FROM members WHERE id = ?').run(req.params.id);
   const events = listEvents();
-  const updateEv = db.prepare('UPDATE events SET attendees_json = ? WHERE id = ?');
+  const updateEv = db.prepare('UPDATE events SET attendees_json = ?, leads_json = ? WHERE id = ?');
   for (const ev of events) {
-    if (ev.attendees.includes(req.params.id)) {
+    const hasAttendee = ev.attendees.includes(req.params.id);
+    const hasLead = (ev.leads || []).includes(req.params.id);
+    if (hasAttendee || hasLead) {
       updateEv.run(
         JSON.stringify(ev.attendees.filter((a) => a !== req.params.id)),
+        JSON.stringify((ev.leads || []).filter((a) => a !== req.params.id)),
         ev.id
       );
     }
@@ -561,6 +576,7 @@ app.get('/api/export/csv', requireAuth, (_req, res) => {
     'Date',
     'Services',
     'Who Attended',
+    'Who Lead',
     'Status',
     'Photo Proofs Count',
     'Delivery Link',
@@ -571,6 +587,7 @@ app.get('/api/export/csv', requireAuth, (_req, res) => {
     ev.date,
     (ev.services || []).join('; '),
     (ev.attendees || []).map((id) => memberMap.get(id) || id).join('; '),
+    (ev.leads || []).map((id) => memberMap.get(id) || id).join('; '),
     ev.status,
     (ev.proofs || []).length,
     ev.deliveryLink,

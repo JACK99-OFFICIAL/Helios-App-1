@@ -109,10 +109,16 @@ export default function App() {
     const list = events.filter((ev) => {
       if (serviceFilter !== 'ALL' && !ev.services.includes(serviceFilter)) return false;
       if (statusFilter !== 'ALL' && ev.status !== statusFilter) return false;
-      if (memberFilter !== 'ALL' && !ev.attendees.includes(memberFilter)) return false;
+      if (
+        memberFilter !== 'ALL' &&
+        !ev.attendees.includes(memberFilter) &&
+        !(ev.leads || []).includes(memberFilter)
+      ) {
+        return false;
+      }
       if (!q) return true;
 
-      const attendeeNames = ev.attendees
+      const attendeeNames = [...ev.attendees, ...(ev.leads || [])]
         .map((id) => members.find((m) => m.id === id)?.name || '')
         .join(' ');
       return (
@@ -197,6 +203,7 @@ export default function App() {
       prev.map((ev) => ({
         ...ev,
         attendees: ev.attendees.filter((a) => a !== id),
+        leads: (ev.leads || []).filter((a) => a !== id),
       }))
     );
     if (memberFilter === id) setMemberFilter('ALL');
